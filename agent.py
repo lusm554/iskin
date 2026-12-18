@@ -26,15 +26,25 @@ model = init_chat_model(
 model_with_tools = model.bind_tools([get_current_time])
 system_message = SystemMessage("Ты Искин - ИИ помощник. Живешь в телеграмм группе. Отвечай максимально кратко.")
 
-print("Тестовый вызов тула get_current_time:", get_current_time.invoke({}))
+# print("Тестовый вызов тула get_current_time:", get_current_time.invoke({}))
 
-messages = [system_message, HumanMessage("Кто ты?")]
-response = model_with_tools.invoke(messages)
-pprint(response)
+# messages = [system_message, HumanMessage("Кто ты?")]
+# response = model_with_tools.invoke(messages)
+# pprint(response)
+
+# messages = [system_message, HumanMessage("Который час?")]
+# response = model_with_tools.invoke(messages)
+# pprint(response)
 
 messages = [system_message, HumanMessage("Который час?")]
 response = model_with_tools.invoke(messages)
-pprint(response)
-
-
+while response.tool_calls:
+    messages.append(response)
+    for tool_call in response.tool_calls:
+        if tool_call["name"] == 'get_current_time':
+            tool_result = get_current_time.invoke(tool_call)
+            messages.append(tool_result)
+    response = model_with_tools.invoke(messages)
+messages.append(response)
+pprint(messages)
 
