@@ -42,7 +42,7 @@ def tool_runtime(tool_call: dict, tools_registry: dict) -> ToolMessage:
                 status="error",
             )
     except Exception as e:
-        print(f"While calling {tool_call['name']} unexpected error: {e.__name__}")
+        print(f"While calling {tool_call['name']} unexpected error: {type(e).__name__}")
         tool_result = ToolMessage(
             content=f"Произошла непредвиденная ошибка при вызове инструмента.",
             tool_call_id=tool_call["id"],
