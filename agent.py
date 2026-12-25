@@ -1,6 +1,6 @@
 # Запуск uv run --env-file .env agent.py
 from langchain.chat_models import init_chat_model
-from langchain.messages import SystemMessage, HumanMessage
+from langchain.messages import SystemMessage, HumanMessage, ToolMessage
 from langchain.tools import tool
 from rich.pretty import pprint
 import os
@@ -23,9 +23,32 @@ model = init_chat_model(
     api_key=OPENROUTER_API_KEY,
 )
 
-model_with_tools = model.bind_tools([get_current_time])
-system_message = SystemMessage("Ты Искин - ИИ помощник. Живешь в телеграмм группе. Отвечай максимально кратко.")
+tools = [get_current_time]
+tools_registry = {tool.name: tool for tool in tools}
+
+model_with_tools = model.bind_tools(tools)
+system_message = SystemMessage("Ты Искин - ИИ помощник. Живешь в телеграмм группе. Отвечай максимально кратко. При ошибки вызова инструмента объясни пользователю, что инструмент сейчас не доступен.")
 request = HumanMessage("Который час?")
+
+def tool_runtime(tool_call: dict, tools_registry: dict) -> ToolMessage:
+    tool_executable = tools_registry.get(tool_call["name"], None)
+    try:
+        if tool_executable:
+            tool_result = tool_executable.invoke(tool_call)
+        else:
+            tool_result = ToolMessage(
+                content=f"Tool {tool_call["name"]!r} not found.",
+                tool_call_id=tool_call["id"],
+                status="error",
+            )
+    except Exception as e:
+        print(f"While calling {tool_call['name']} unexpected error: {e.__name__}")
+        tool_result = ToolMessage(
+            content=f"Произошла непредвиденная ошибка при вызове инструмента.",
+            tool_call_id=tool_call["id"],
+            status="error",
+        )
+    return tool_result
 
 messages = [system_message, request]
 calls_counter = 0
@@ -42,8 +65,7 @@ while True:
     if (not response.tool_calls) or is_final_call:
         break
     for tool_call in response.tool_calls:
-        if tool_call["name"] == 'get_current_time':
-            tool_result = get_current_time.invoke(tool_call)
-            messages.append(tool_result)
+        tool_result = tool_runtime(tool_call, tools_registry)
+        messages.append(tool_result)
 pprint(messages)
 print(f"{calls_counter=}")
